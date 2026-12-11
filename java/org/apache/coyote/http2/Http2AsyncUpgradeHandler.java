@@ -320,6 +320,7 @@ public class Http2AsyncUpgradeHandler extends Http2UpgradeHandler {
                 increaseOverheadCount(FrameType.SETTINGS);
             }
         } else {
+            remoteSettingsReceived = true;
             socketWrapper.write(BlockingMode.SEMI_BLOCK, protocol.getWriteTimeout(), TimeUnit.MILLISECONDS, null,
                     SocketWrapperBase.COMPLETE_WRITE, errorCompletion, ByteBuffer.wrap(SETTINGS_ACK));
         }

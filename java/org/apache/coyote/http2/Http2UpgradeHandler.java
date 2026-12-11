@@ -161,6 +161,10 @@ class Http2UpgradeHandler extends AbstractStream implements InternalHttpUpgradeH
     // Set once the client's connection preface has been received. When the preface is read asynchronously, a call to
     // upgradeDispatch() may be made before this is the case.
     private volatile boolean prefaceReceived = false;
+    // Set once the client's first SETTINGS frame has been processed
+    protected volatile boolean remoteSettingsReceived = false;
+    // RFC 9218, section 2.1: the initial value is 0
+    private volatile long remoteNoRfc7540Priorities = 0;
 
     /**
      * Remote settings are settings defined by the client and sent to Tomcat that Tomcat must use when communicating
@@ -2287,11 +2291,14 @@ class Http2UpgradeHandler extends AbstractStream implements InternalHttpUpgradeH
                 }
             }
         } else if (setting == Setting.NO_RFC7540_PRIORITIES) {
-            // This should not be changed after the initial setting
-            if (value != ConnectionSettingsBase.DEFAULT_NO_RFC7540_PRIORITIES) {
+            // Rejects any value other than 0 or 1
+            remoteSettings.set(setting, value);
+            // RFC 9218 allows 0 in the first settings frame. After that, do not allow priorities to be re-enabled.
+            if (remoteSettingsReceived && value == 0 && remoteNoRfc7540Priorities == 1) {
                 throw new ConnectionException(sm.getString("upgradeHandler.enableRfc7540Priorities", connectionId),
                         Http2Error.PROTOCOL_ERROR);
             }
+            remoteNoRfc7540Priorities = value;
         } else {
             remoteSettings.set(setting, value);
         }
@@ -2307,6 +2314,7 @@ class Http2UpgradeHandler extends AbstractStream implements InternalHttpUpgradeH
                 increaseOverheadCount(FrameType.SETTINGS);
             }
         } else {
+            remoteSettingsReceived = true;
             socketWrapper.getLock().lock();
             try {
                 socketWrapper.write(true, SETTINGS_ACK, 0, SETTINGS_ACK.length);

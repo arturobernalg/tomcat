@@ -194,4 +194,46 @@ public class TestHttp2Section_6_5 extends Http2TestBase {
 
         Assert.assertTrue(output.getTrace(), output.getTrace().startsWith("0-Settings-Ack"));
     }
+
+    @Test
+    public void testSettingsNoRfc7540PrioritiesZeroInFirstFrame() throws Exception {
+        // RFC 9218, section 2.1: 0 is a valid value and is the initial value
+        enableHttp2();
+        configureAndStartWebApplication();
+        openClientConnection();
+        doHttpUpgrade();
+
+        os.write(Http2Parser.CLIENT_PREFACE_START);
+        os.write(new byte[] { 0, 0, 6, 4, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0 });
+        os.flush();
+
+        validateHttp2InitialResponse();
+    }
+
+
+    @Test
+    public void testSettingsNoRfc7540PrioritiesReEnabled() throws Exception {
+        // HTTP2 upgrade
+        http2Connect();
+
+        sendSettings(0, false, new SettingValue(0x9, 1));
+        parser.readFrame();
+        Assert.assertEquals("0-Settings-Ack\n", output.getTrace());
+        output.clearTrace();
+
+        sendSettings(0, false, new SettingValue(0x9, 0));
+
+        handleGoAwayResponse(1);
+    }
+
+
+    @Test
+    public void testSettingsNoRfc7540PrioritiesInvalid() throws Exception {
+        // HTTP2 upgrade
+        http2Connect();
+
+        sendSettings(0, false, new SettingValue(0x9, 2));
+
+        handleGoAwayResponse(1);
+    }
 }
