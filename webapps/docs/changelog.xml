@@ -840,6 +840,12 @@
         and writes to the correct part of the array of a buffer that is a slice
         of a larger buffer. (dsoumis)
       </fix>
+      <fix>
+        Fix a bug in HTTP/2 where a non-blocking read of the request body was
+        never completed if the end of the request was signalled by the trailer
+        headers. The <code>ReadListener</code> was not notified, so the read failed
+        with a timeout although the request was complete. (abernal)
+      </fix>
     </changelog>
   </subsection>
   <subsection name="Jasper">
